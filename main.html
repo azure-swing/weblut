@@ -1,0 +1,1604 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUT Forge · 影调提取工坊</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+:root {
+    --bg-0: #0d0d0e;
+    --bg-1: #151516;
+    --bg-2: #1c1c1e;
+    --bg-3: #242426;
+    --bg-4: #2c2c2e;
+    --border: #262628;
+    --border-light: #343436;
+    --border-bright: #444446;
+    --fg: #e8e8ea;
+    --fg-dim: #9a9a9e;
+    --muted: #5a5a5e;
+    --accent: #7dc4b8;
+    --accent-dim: #4a8a82;
+    --accent-glow: rgba(125, 196, 184, 0.15);
+    --warm: #c9a87a;
+    --skin: #d4a878;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: var(--bg-0);
+    color: var(--fg);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+}
+.mono { font-family: 'JetBrains Mono', monospace; font-feature-settings: 'zero', 'ss02'; }
+
+body::before {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.025;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' /%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.panel {
+    background: var(--bg-1);
+    border: 1px solid var(--border);
+}
+.panel-inner {
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+}
+
+.btn-primary {
+    background: var(--fg);
+    color: var(--bg-0);
+    font-weight: 500;
+    transition: all 0.15s ease;
+    border: 1px solid var(--fg);
+    cursor: pointer;
+}
+.btn-primary:hover:not(:disabled) {
+    background: #fff;
+    border-color: #fff;
+}
+.btn-primary:disabled {
+    background: var(--bg-3);
+    color: var(--muted);
+    border-color: var(--border-light);
+    cursor: not-allowed;
+}
+.btn-ghost {
+    background: transparent;
+    color: var(--fg-dim);
+    border: 1px solid var(--border-light);
+    transition: all 0.15s;
+    cursor: pointer;
+}
+.btn-ghost:hover {
+    color: var(--fg);
+    border-color: var(--border-bright);
+    background: var(--bg-2);
+}
+.btn-accent {
+    background: var(--accent);
+    color: var(--bg-0);
+    font-weight: 500;
+    transition: all 0.15s;
+    border: 1px solid var(--accent);
+    cursor: pointer;
+}
+.btn-accent:hover:not(:disabled) {
+    background: #8fd4c8;
+    border-color: #8fd4c8;
+}
+.btn-accent:disabled {
+    background: var(--bg-3);
+    color: var(--muted);
+    border-color: var(--border-light);
+    cursor: not-allowed;
+}
+
+.drop-zone {
+    background: var(--bg-1);
+    border: 1px dashed var(--border-light);
+    transition: all 0.2s;
+}
+.drop-zone.dragover {
+    border-color: var(--accent);
+    background: var(--bg-2);
+}
+
+input[type="range"] {
+    -webkit-appearance: none; appearance: none; background: transparent;
+    cursor: pointer; width: 100%; height: 20px;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+    background: var(--bg-3); height: 2px; border-radius: 1px;
+}
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; background: var(--fg);
+    width: 14px; height: 14px; border-radius: 50%; margin-top: -6px;
+    border: 2px solid var(--bg-0);
+    box-shadow: 0 0 0 1px var(--border-bright);
+    transition: all 0.15s;
+}
+input[type="range"]:hover::-webkit-slider-thumb {
+    background: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent), 0 0 12px var(--accent-glow);
+}
+input[type="range"]:disabled::-webkit-slider-thumb {
+    background: var(--muted);
+    box-shadow: 0 0 0 1px var(--border);
+    cursor: not-allowed;
+}
+input[type="range"]::-moz-range-track { background: var(--bg-3); height: 2px; border-radius: 1px; }
+input[type="range"]::-moz-range-thumb {
+    background: var(--fg); width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid var(--bg-0);
+}
+
+.toggle {
+    position: relative;
+    width: 30px;
+    height: 16px;
+    background: var(--bg-3);
+    border: 1px solid var(--border-light);
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all 0.2s;
+    flex-shrink: 0;
+}
+.toggle.active {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+.toggle-knob {
+    position: absolute;
+    top: 1px;
+    left: 1px;
+    width: 12px;
+    height: 12px;
+    background: var(--fg-dim);
+    border-radius: 50%;
+    transition: all 0.2s;
+}
+.toggle.active .toggle-knob {
+    left: 15px;
+    background: var(--bg-0);
+}
+
+.compare-handle {
+    position: absolute; top: 0; bottom: 0; width: 1px;
+    background: var(--fg);
+    cursor: ew-resize; z-index: 10; transform: translateX(-50%);
+}
+.compare-handle::before {
+    content: ''; position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%); width: 28px; height: 28px;
+    border-radius: 50%; background: var(--bg-0);
+    border: 1px solid var(--fg);
+}
+.compare-handle::after {
+    content: '\f07e'; font-family: 'Font Awesome 6 Free'; font-weight: 900;
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    color: var(--fg); font-size: 11px;
+}
+
+.size-btn {
+    background: var(--bg-2);
+    color: var(--fg-dim);
+    border: 1px solid var(--border);
+    transition: all 0.15s;
+    cursor: pointer;
+}
+.size-btn:hover { color: var(--fg); border-color: var(--border-bright); }
+.size-btn.active {
+    background: var(--bg-3);
+    color: var(--fg);
+    border-color: var(--border-bright);
+}
+
+.divider {
+    height: 1px;
+    background: var(--border);
+}
+
+.dot-pulse {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2.5s infinite;
+}
+@keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(125, 196, 184, 0.4); }
+    70% { box-shadow: 0 0 0 6px transparent; }
+    100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner {
+    border: 2px solid var(--border-light);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--bg-0); }
+::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-bright); }
+
+#imageContainer canvas, #targetContainer canvas { image-rendering: auto; }
+
+.metric-bar-track {
+    position: relative; height: 2px; background: var(--bg-3); border-radius: 1px; overflow: hidden;
+}
+.metric-bar-fill {
+    height: 100%; background: var(--fg-dim); transition: width 0.5s ease, margin-left 0.5s ease;
+}
+
+.info-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 0;
+}
+.info-label { color: var(--muted); font-size: 11px; }
+.info-value { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--fg-dim); }
+</style>
+</head>
+<body>
+
+<header class="relative z-10 border-b border-[var(--border)]">
+    <div class="max-w-[1400px] mx-auto px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+            <div class="w-7 h-7 border border-[var(--border-bright)] flex items-center justify-center" style="background: var(--bg-2);">
+                <i class="fas fa-adjust text-xs text-[var(--fg)]"></i>
+            </div>
+            <div>
+                <h1 class="text-sm font-semibold tracking-tight leading-none">LUT FORGE</h1>
+                <p class="text-[10px] text-[var(--muted)] mono mt-0.5 tracking-wider">v1.2 · 影调提取工坊</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-5 text-xs">
+            <div class="flex items-center gap-2 text-[var(--fg-dim)]">
+                <span class="dot-pulse"></span>
+                <span class="mono tracking-wider">READY</span>
+            </div>
+            <div class="hidden md:flex items-center gap-2 text-[var(--muted)]">
+                <span>JPEG / PNG / WEBP</span>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main class="relative z-10 max-w-[1400px] mx-auto px-6 py-10">
+
+    <section class="mb-12">
+        <div class="flex items-center gap-3 mb-4">
+            <span class="mono text-[11px] text-[var(--accent)] tracking-[0.2em]">01 — ANALYZE</span>
+            <div class="flex-1 h-px bg-[var(--border)]"></div>
+        </div>
+        <h2 class="text-4xl md:text-5xl font-light tracking-tight leading-tight">
+            提取影调，<span class="text-[var(--fg-dim)]">铸造专属 LUT</span>
+        </h2>
+        <p class="mt-3 text-sm text-[var(--fg-dim)] max-w-2xl leading-relaxed">
+            上传参考图片，自动分析色温、色调、对比度与影调分布，生成可在 DaVinci Resolve、Premiere Pro、Final Cut Pro 中使用的 .cube LUT 文件。
+        </p>
+    </section>
+
+    <!-- 参考图分析区 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-16">
+        
+        <div class="lg:col-span-7">
+            <div class="panel rounded-sm overflow-hidden">
+                <div class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
+                    <div class="flex items-center gap-2.5 text-xs">
+                        <i class="fas fa-image text-[var(--fg-dim)] text-[11px]"></i>
+                        <span class="font-medium tracking-wide">参考图像</span>
+                        <span class="mono text-[11px] text-[var(--muted)]" id="imageInfo">未加载</span>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <button id="btnReset" class="text-[11px] px-2.5 py-1 rounded-sm text-[var(--fg-dim)] hover:text-[var(--fg)] hover:bg-[var(--bg-2)] transition">
+                            <i class="fas fa-rotate-left mr-1 text-[10px]"></i>重置
+                        </button>
+                        <button id="btnUpload" class="text-[11px] px-2.5 py-1 rounded-sm btn-ghost hidden">
+                            更换
+                        </button>
+                    </div>
+                </div>
+                
+                <div id="dropZone" class="drop-zone relative" style="aspect-ratio: 4/3;">
+                    <div id="uploadPrompt" class="absolute inset-0 flex items-center justify-center text-center p-8">
+                        <div>
+                            <div class="w-14 h-14 mx-auto mb-4 border border-[var(--border-light)] flex items-center justify-center" style="background: var(--bg-2);">
+                                <i class="fas fa-arrow-up-from-bracket text-lg text-[var(--fg-dim)]"></i>
+                            </div>
+                            <h3 class="text-base font-medium mb-1.5">拖拽图片到此处</h3>
+                            <p class="text-xs text-[var(--muted)] mb-4">或点击下方按钮选择文件</p>
+                            <button id="btnSelectFile" class="btn-primary px-5 py-2 text-xs tracking-wide">
+                                选择图片
+                            </button>
+                            <p class="mt-4 text-[10px] text-[var(--muted)] mono tracking-wider">JPEG · PNG · WEBP · MAX 20MB</p>
+                        </div>
+                    </div>
+                    
+                    <div id="imageContainer" class="hidden absolute inset-0">
+                        <canvas id="canvasProcessed" class="absolute inset-0 w-full h-full" style="object-fit: contain;"></canvas>
+                        <canvas id="canvasOriginal" class="absolute inset-0 w-full h-full" style="object-fit: contain; clip-path: inset(0 50% 0 0);"></canvas>
+                        <div id="compareHandle" class="compare-handle" style="left: 50%;"></div>
+                        <div class="absolute top-3 left-3 px-2 py-1 text-[10px] mono tracking-wider z-20" style="background: rgba(13,13,14,0.85); color: var(--fg-dim);">ORIGINAL</div>
+                        <div class="absolute top-3 right-3 px-2 py-1 text-[10px] mono tracking-wider z-20" style="background: rgba(13,13,14,0.85); color: var(--accent);">WITH LUT</div>
+                    </div>
+                    
+                    <input type="file" id="fileInput" accept="image/*" class="hidden">
+                </div>
+            </div>
+            
+            <p class="mt-2.5 text-[11px] text-[var(--muted)] flex items-center gap-1.5">
+                <i class="fas fa-circle-info text-[10px]"></i>
+                <span>拖动中间分隔线对比原图与 LUT 效果</span>
+            </p>
+        </div>
+        
+        <div class="lg:col-span-5 space-y-4">
+            
+            <!-- 色彩特征 -->
+            <div class="panel rounded-sm p-4">
+                <div class="flex items-center justify-between mb-3.5">
+                    <h3 class="text-xs font-medium tracking-wide flex items-center gap-2">
+                        <i class="fas fa-chart-simple text-[10px] text-[var(--fg-dim)]"></i>
+                        色彩特征
+                    </h3>
+                    <span class="mono text-[10px] text-[var(--muted)] tracking-wider" id="analysisStatus">待分析</span>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="panel-inner rounded-sm p-3">
+                        <div class="text-[10px] text-[var(--muted)] mb-1 mono tracking-wider">TEMP · 色温</div>
+                        <div class="flex items-baseline gap-1.5">
+                            <span class="text-lg font-medium mono" id="metricTemp">—</span>
+                            <span class="text-[10px] text-[var(--muted)]" id="tempLabel">中性</span>
+                        </div>
+                        <div class="mt-2 metric-bar-track">
+                            <div class="absolute top-0 left-1/2 w-px h-full bg-[var(--border-bright)]"></div>
+                            <div id="tempBar" class="metric-bar-fill" style="width: 0%; margin-left: 50%;"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="panel-inner rounded-sm p-3">
+                        <div class="text-[10px] text-[var(--muted)] mb-1 mono tracking-wider">TINT · 色调</div>
+                        <div class="flex items-baseline gap-1.5">
+                            <span class="text-lg font-medium mono" id="metricTint">—</span>
+                            <span class="text-[10px] text-[var(--muted)]" id="tintLabel">中性</span>
+                        </div>
+                        <div class="mt-2 metric-bar-track">
+                            <div class="absolute top-0 left-1/2 w-px h-full bg-[var(--border-bright)]"></div>
+                            <div id="tintBar" class="metric-bar-fill" style="width: 0%; margin-left: 50%;"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="panel-inner rounded-sm p-3">
+                        <div class="text-[10px] text-[var(--muted)] mb-1 mono tracking-wider">CONTRAST · 对比</div>
+                        <div class="flex items-baseline gap-1.5">
+                            <span class="text-lg font-medium mono" id="metricContrast">—</span>
+                            <span class="text-[10px] text-[var(--muted)]" id="contrastLabel">—</span>
+                        </div>
+                        <div class="mt-2 metric-bar-track">
+                            <div id="contrastBar" class="metric-bar-fill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="panel-inner rounded-sm p-3">
+                        <div class="text-[10px] text-[var(--muted)] mb-1 mono tracking-wider">SAT · 饱和度</div>
+                        <div class="flex items-baseline gap-1.5">
+                            <span class="text-lg font-medium mono" id="metricSat">—</span>
+                            <span class="text-[10px] text-[var(--muted)]" id="satLabel">—</span>
+                        </div>
+                        <div class="mt-2 metric-bar-track">
+                            <div id="satBar" class="metric-bar-fill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 主色调 -->
+            <div class="panel rounded-sm p-4">
+                <h3 class="text-xs font-medium tracking-wide flex items-center gap-2 mb-3">
+                    <i class="fas fa-swatchbook text-[10px] text-[var(--fg-dim)]"></i>
+                    主色调
+                </h3>
+                <div id="palette" class="grid grid-cols-12 gap-0.5 h-10">
+                    <div class="bg-[var(--bg-2)]" style="grid-column: span 12;"></div>
+                </div>
+            </div>
+            
+            <!-- LUT 控制 -->
+            <div class="panel rounded-sm p-4">
+                <!-- LUT 强度 -->
+                <div class="mb-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-xs font-medium tracking-wide">LUT 强度</label>
+                        <span class="mono text-xs text-[var(--accent)]" id="intensityValue">100%</span>
+                    </div>
+                    <input type="range" id="intensitySlider" min="0" max="200" value="100">
+                    <div class="flex justify-between text-[10px] text-[var(--muted)] mt-1 mono">
+                        <span>0</span><span>100</span><span>200</span>
+                    </div>
+                </div>
+                
+                <div class="divider mb-4"></div>
+                
+                <!-- 肤色保护 (上方联动源) -->
+                <div class="mb-4">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <label class="text-xs font-medium tracking-wide flex items-center gap-2">
+                            肤色保护
+                            <div id="skinToggle" class="toggle active" role="switch" tabindex="0">
+                                <div class="toggle-knob"></div>
+                            </div>
+                        </label>
+                        <span class="mono text-xs text-[var(--accent)]" id="skinValue">60%</span>
+                    </div>
+                    <input type="range" id="skinSlider" min="0" max="100" value="60">
+                    <div class="flex justify-between text-[10px] text-[var(--muted)] mt-1 mono">
+                        <span>OFF</span><span>50</span><span>MAX</span>
+                    </div>
+                    <p class="text-[10px] text-[var(--muted)] mt-2 leading-relaxed">
+                        智能识别肤色区域，保留明暗与对比变化，抑制异常色偏。保护逻辑会烘焙进导出的 LUT。
+                    </p>
+                </div>
+                
+                <div class="divider mb-4"></div>
+                
+                <!-- LUT 精度 -->
+                <div class="mb-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-xs font-medium tracking-wide">LUT 精度</label>
+                        <span class="mono text-xs text-[var(--accent)]" id="sizeLabel">33³</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button class="size-btn px-3 py-1.5 text-[11px] mono" data-size="17">17³</button>
+                        <button class="size-btn active px-3 py-1.5 text-[11px] mono" data-size="33">33³</button>
+                        <button class="size-btn px-3 py-1.5 text-[11px] mono" data-size="64">64³</button>
+                    </div>
+                </div>
+                
+                <button id="btnDownload" class="btn-accent w-full py-2.5 text-xs tracking-wide" disabled>
+                    <i class="fas fa-download mr-1.5 text-[10px]"></i>下载 .cube LUT 文件
+                </button>
+                <p class="text-[10px] text-[var(--muted)] mt-2 text-center mono tracking-wider" id="lutInfo">上传图片后生成 LUT</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 可视化区 -->
+    <section class="mb-16">
+        <div class="flex items-center gap-3 mb-5">
+            <span class="mono text-[11px] text-[var(--accent)] tracking-[0.2em]">02 — VISUALIZE</span>
+            <div class="flex-1 h-px bg-[var(--border)]"></div>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="panel rounded-sm p-4">
+                <h3 class="text-xs font-medium tracking-wide flex items-center gap-2 mb-3">
+                    <i class="fas fa-chart-column text-[10px] text-[var(--fg-dim)]"></i>
+                    RGB 直方图
+                </h3>
+                <div class="relative bg-[var(--bg-0)] rounded-sm overflow-hidden" style="height: 160px;">
+                    <canvas id="histogramCanvas" class="absolute inset-0 w-full h-full"></canvas>
+                </div>
+                <div class="flex justify-center gap-5 mt-2.5 text-[10px] mono tracking-wider">
+                    <span class="flex items-center gap-1.5 text-[var(--fg-dim)]"><span class="w-2 h-2" style="background: #c96a6a;"></span>RED</span>
+                    <span class="flex items-center gap-1.5 text-[var(--fg-dim)]"><span class="w-2 h-2" style="background: #7dc97d;"></span>GREEN</span>
+                    <span class="flex items-center gap-1.5 text-[var(--fg-dim)]"><span class="w-2 h-2" style="background: #7a9ec9;"></span>BLUE</span>
+                </div>
+            </div>
+            
+            <div class="panel rounded-sm p-4">
+                <h3 class="text-xs font-medium tracking-wide flex items-center gap-2 mb-3">
+                    <i class="fas fa-wave-square text-[10px] text-[var(--fg-dim)]"></i>
+                    影调曲线
+                </h3>
+                <div class="relative bg-[var(--bg-0)] rounded-sm overflow-hidden" style="height: 160px;">
+                    <canvas id="curveCanvas" class="absolute inset-0 w-full h-full"></canvas>
+                </div>
+                <div class="flex justify-between text-[10px] text-[var(--muted)] mt-2.5 mono tracking-wider">
+                    <span>SHADOWS</span><span>MIDTONES</span><span>HIGHLIGHTS</span>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- 应用调色区 -->
+    <section class="mb-16">
+        <div class="flex items-center gap-3 mb-5">
+            <span class="mono text-[11px] text-[var(--accent)] tracking-[0.2em]">03 — APPLY</span>
+            <div class="flex-1 h-px bg-[var(--border)]"></div>
+        </div>
+        
+        <div class="mb-6">
+            <h3 class="text-3xl md:text-4xl font-light tracking-tight">
+                应用到 <span class="text-[var(--fg-dim)]">你的图片</span>
+            </h3>
+            <p class="mt-2 text-sm text-[var(--fg-dim)]">上传任意图片，将参考图色调风格直接应用，可独立控制强度并下载原始分辨率</p>
+        </div>
+        
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-8">
+                <div class="panel rounded-sm overflow-hidden">
+                    <div class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
+                        <div class="flex items-center gap-2.5 text-xs">
+                            <i class="fas fa-wand-magic-sparkles text-[10px] text-[var(--fg-dim)]"></i>
+                            <span class="font-medium tracking-wide">调色应用</span>
+                            <span class="mono text-[11px] text-[var(--muted)]" id="targetInfo">未加载</span>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <button id="btnTargetReset" class="text-[11px] px-2.5 py-1 rounded-sm text-[var(--fg-dim)] hover:text-[var(--fg)] hover:bg-[var(--bg-2)] transition hidden">
+                                <i class="fas fa-rotate-left mr-1 text-[10px]"></i>重置
+                            </button>
+                            <button id="btnTargetUpload" class="text-[11px] px-2.5 py-1 rounded-sm btn-ghost hidden">
+                                更换
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="targetDropZone" class="drop-zone relative" style="aspect-ratio: 16/9;">
+                        <div id="targetPrompt" class="absolute inset-0 flex items-center justify-center text-center p-8">
+                            <div>
+                                <div class="w-14 h-14 mx-auto mb-4 border border-[var(--border-light)] flex items-center justify-center" style="background: var(--bg-2);">
+                                    <i class="fas fa-wand-magic-sparkles text-lg text-[var(--fg-dim)]"></i>
+                                </div>
+                                <h3 class="text-base font-medium mb-1.5">上传你想调色的图片</h3>
+                                <p class="text-xs text-[var(--muted)] mb-4">将参考图色调风格应用到这张图片</p>
+                                <button id="btnTargetSelect" class="btn-primary px-5 py-2 text-xs tracking-wide" disabled>
+                                    选择图片
+                                </button>
+                                <p class="mt-4 text-[10px] text-[var(--muted)] mono tracking-wider" id="targetHint">请先上传参考图</p>
+                            </div>
+                        </div>
+                        
+                        <div id="targetContainer" class="hidden absolute inset-0">
+                            <canvas id="targetProcessed" class="absolute inset-0 w-full h-full" style="object-fit: contain;"></canvas>
+                            <canvas id="targetOriginal" class="absolute inset-0 w-full h-full" style="object-fit: contain; clip-path: inset(0 50% 0 0);"></canvas>
+                            <div id="targetCompareHandle" class="compare-handle" style="left: 50%;"></div>
+                            <div class="absolute top-3 left-3 px-2 py-1 text-[10px] mono tracking-wider z-20" style="background: rgba(13,13,14,0.85); color: var(--fg-dim);">原图</div>
+                            <div class="absolute top-3 right-3 px-2 py-1 text-[10px] mono tracking-wider z-20" style="background: rgba(13,13,14,0.85); color: var(--accent);">调色后</div>
+                        </div>
+                        
+                        <div id="targetLoading" class="hidden absolute inset-0 bg-[var(--bg-0)]/85 flex items-center justify-center z-30 backdrop-blur-sm">
+                            <div class="text-center">
+                                <div class="w-8 h-8 spinner mx-auto mb-3"></div>
+                                <p class="text-xs text-[var(--fg-dim)] mono tracking-wider" id="loadingText">处理中...</p>
+                            </div>
+                        </div>
+                        
+                        <input type="file" id="targetFileInput" accept="image/*" class="hidden">
+                    </div>
+                </div>
+                
+                <p class="mt-2.5 text-[11px] text-[var(--muted)] flex items-center gap-1.5">
+                    <i class="fas fa-circle-info text-[10px]"></i>
+                    <span>拖动分隔线对比原图与调色效果，下载为原始分辨率 PNG</span>
+                </p>
+            </div>
+            
+            <div class="lg:col-span-4">
+                <div class="panel rounded-sm p-4 h-full flex flex-col">
+                    <h3 class="text-xs font-medium tracking-wide flex items-center gap-2 mb-4">
+                        <i class="fas fa-sliders text-[10px] text-[var(--fg-dim)]"></i>
+                        应用控制
+                    </h3>
+                    
+                    <!-- 应用强度 -->
+                    <div class="mb-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-xs font-medium tracking-wide">应用强度</label>
+                            <span class="mono text-xs text-[var(--accent)]" id="targetIntensityValue">100%</span>
+                        </div>
+                        <input type="range" id="targetIntensitySlider" min="0" max="200" value="100" disabled>
+                        <div class="flex justify-between text-[10px] text-[var(--muted)] mt-1 mono">
+                            <span>0</span><span>100</span><span>200</span>
+                        </div>
+                    </div>
+                    
+                    <div class="divider mb-4"></div>
+                    
+                    <!-- 肤色保护 (与上方联动) -->
+                    <div class="mb-4">
+                        <div class="flex items-center justify-between mb-2.5">
+                            <label class="text-xs font-medium tracking-wide flex items-center gap-2">
+                                肤色保护
+                                <div id="skinToggleTarget" class="toggle active" role="switch" tabindex="0">
+                                    <div class="toggle-knob"></div>
+                                </div>
+                            </label>
+                            <span class="mono text-xs text-[var(--accent)]" id="skinValueTarget">60%</span>
+                        </div>
+                        <input type="range" id="skinSliderTarget" min="0" max="100" value="60">
+                        <div class="flex justify-between text-[10px] text-[var(--muted)] mt-1 mono">
+                            <span>OFF</span><span>50</span><span>MAX</span>
+                        </div>
+                        <p class="text-[10px] text-[var(--muted)] mt-2 leading-relaxed">
+                            与 LUT 联动，调节时会同步更新 LUT 与预览。
+                        </p>
+                    </div>
+                    
+                    <div class="divider mb-4"></div>
+                    
+                    <!-- 调色信息 -->
+                    <div class="flex-1">
+                        <div class="info-row">
+                            <span class="info-label">参考图</span>
+                            <span class="info-value" id="refInfo">—</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">目标图</span>
+                            <span class="info-value" id="targetDimInfo">—</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">应用 LUT</span>
+                            <span class="info-value" id="appliedLutInfo">—</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">肤色保护</span>
+                            <span class="info-value" id="appliedSkinInfo">—</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">处理像素</span>
+                            <span class="info-value" id="pixelCount">—</span>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4 pt-4 border-t border-[var(--border)]">
+                        <button id="btnDownloadTarget" class="btn-accent w-full py-2.5 text-xs tracking-wide" disabled>
+                            <i class="fas fa-download mr-1.5 text-[10px]"></i>下载调色图片
+                        </button>
+                        <p class="text-[10px] text-[var(--muted)] mt-2 text-center mono tracking-wider">导出原始分辨率 PNG</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- 工作流 -->
+    <section class="mb-10">
+        <div class="flex items-center gap-3 mb-5">
+            <span class="mono text-[11px] text-[var(--accent)] tracking-[0.2em]">04 — WORKFLOW</span>
+            <div class="flex-1 h-px bg-[var(--border)]"></div>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <div class="panel rounded-sm p-4">
+                <div class="mono text-[10px] text-[var(--accent)] tracking-wider mb-2">STEP 01</div>
+                <h4 class="font-medium mb-1.5 text-sm">上传参考图</h4>
+                <p class="text-xs text-[var(--fg-dim)] leading-relaxed">选择一张你喜欢的色调风格图片，电影截图、调色样片、摄影作品均可。</p>
+            </div>
+            <div class="panel rounded-sm p-4">
+                <div class="mono text-[10px] text-[var(--accent)] tracking-wider mb-2">STEP 02</div>
+                <h4 class="font-medium mb-1.5 text-sm">自动分析</h4>
+                <p class="text-xs text-[var(--fg-dim)] leading-relaxed">引擎解析图像的色温、色调、对比度、饱和度与五段影调分布。</p>
+            </div>
+            <div class="panel rounded-sm p-4">
+                <div class="mono text-[10px] text-[var(--accent)] tracking-wider mb-2">STEP 03</div>
+                <h4 class="font-medium mb-1.5 text-sm">应用调色</h4>
+                <p class="text-xs text-[var(--fg-dim)] leading-relaxed">上传目标图片，独立控制应用强度，开启肤色保护避免人物失真。</p>
+            </div>
+            <div class="panel rounded-sm p-4">
+                <div class="mono text-[10px] text-[var(--accent)] tracking-wider mb-2">STEP 04</div>
+                <h4 class="font-medium mb-1.5 text-sm">导出结果</h4>
+                <p class="text-xs text-[var(--fg-dim)] leading-relaxed">下载调色后的高清图片，或导出 .cube LUT 文件供专业软件使用。</p>
+            </div>
+        </div>
+    </section>
+</main>
+
+<div id="toast" class="fixed bottom-8 left-1/2 -translate-x-1/2 px-4 py-2.5 text-xs opacity-0 pointer-events-none transition-opacity z-50" style="background: var(--bg-2); border: 1px solid var(--border-light); color: var(--fg);">
+    <span id="toastText"></span>
+</div>
+
+<footer class="relative z-10 border-t border-[var(--border)] py-5 text-center text-[10px] text-[var(--muted)] mono tracking-wider">
+    LUT FORGE · 完全在浏览器中运行，图片不会上传到任何服务器
+</footer>
+
+<script>
+// ===== 全局状态 =====
+const state = {
+    originalImage: null,
+    imageData: null,
+    features: null,
+    lut: null,
+    lutSize: 33,
+    intensity: 1.0,
+    skinProtect: 0.6,
+    skinEnabled: true,
+    comparePos: 0.5
+};
+
+const targetState = {
+    originalImage: null,
+    imageData: null,
+    intensity: 1.0,
+    comparePos: 0.5
+};
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
+
+function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+function clamp255(x) { return Math.max(0, Math.min(255, Math.round(x))); }
+
+function showToast(msg, duration = 2200) {
+    const toast = $('#toast');
+    $('#toastText').textContent = msg;
+    toast.style.opacity = '1';
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => { toast.style.opacity = '0'; }, duration);
+}
+
+// ===== 肤色检测：基于 HSV 的软权重函数 =====
+function getSkinWeight(r, g, b) {
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const v = max;
+    const d = max - min;
+    const s = max === 0 ? 0 : d / max;
+    
+    let h = 0;
+    if (d !== 0) {
+        if (max === r) {
+            h = ((g - b) / d) % 6;
+            if (h < 0) h += 6;
+        } else if (max === g) {
+            h = (b - r) / d + 2;
+        } else {
+            h = (r - g) / d + 4;
+        }
+        h *= 60;
+    }
+    
+    const skinHueCenter = 30;
+    const skinHueSigma = 18;
+    let hueDist = Math.abs(h - skinHueCenter);
+    if (hueDist > 180) hueDist = 360 - hueDist;
+    const hueWeight = Math.exp(-(hueDist * hueDist) / (2 * skinHueSigma * skinHueSigma));
+    
+    let satWeight;
+    if (s < 0.08) satWeight = 0;
+    else if (s < 0.18) satWeight = (s - 0.08) / 0.10;
+    else if (s < 0.65) satWeight = 1;
+    else if (s < 0.80) satWeight = 1 - (s - 0.65) / 0.15;
+    else satWeight = 0;
+    
+    let valWeight;
+    if (v < 0.15) valWeight = 0;
+    else if (v < 0.25) valWeight = (v - 0.15) / 0.10;
+    else if (v < 0.92) valWeight = 1;
+    else if (v < 0.98) valWeight = 1 - (v - 0.92) / 0.06;
+    else valWeight = 0;
+    
+    return hueWeight * satWeight * valWeight;
+}
+
+function getEffectiveSkinProtect() {
+    return state.skinEnabled ? state.skinProtect : 0;
+}
+
+// ===== 文件上传 =====
+const dropZone = $('#dropZone');
+const fileInput = $('#fileInput');
+
+ $('#btnSelectFile').addEventListener('click', () => fileInput.click());
+ $('#btnUpload').addEventListener('click', () => fileInput.click());
+ $('#btnReset').addEventListener('click', resetAll);
+
+fileInput.addEventListener('change', (e) => {
+    if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+['dragenter', 'dragover'].forEach(evt => {
+    dropZone.addEventListener(evt, (e) => {
+        e.preventDefault(); e.stopPropagation();
+        dropZone.classList.add('dragover');
+    });
+});
+['dragleave', 'drop'].forEach(evt => {
+    dropZone.addEventListener(evt, (e) => {
+        e.preventDefault(); e.stopPropagation();
+        dropZone.classList.remove('dragover');
+    });
+});
+dropZone.addEventListener('drop', (e) => {
+    const file = e.dataTransfer.files[0];
+    if (file) handleFile(file);
+});
+
+function handleFile(file) {
+    if (!file.type.startsWith('image/')) { showToast('请上传图片文件'); return; }
+    if (file.size > 20 * 1024 * 1024) { showToast('图片不能超过 20MB'); return; }
+    
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => { state.originalImage = img; processImage(); };
+        img.onerror = () => showToast('图片加载失败');
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+function resetAll() {
+    state.originalImage = null;
+    state.imageData = null;
+    state.features = null;
+    state.lut = null;
+    
+    $('#uploadPrompt').classList.remove('hidden');
+    $('#imageContainer').classList.add('hidden');
+    $('#btnUpload').classList.add('hidden');
+    $('#imageInfo').textContent = '未加载';
+    $('#analysisStatus').textContent = '待分析';
+    
+    ['#metricTemp', '#metricTint', '#metricContrast', '#metricSat'].forEach(s => $(s).textContent = '—');
+    ['#tempLabel', '#tintLabel'].forEach(s => $(s).textContent = '中性');
+    ['#contrastLabel', '#satLabel'].forEach(s => $(s).textContent = '—');
+    
+    ['#tempBar', '#tintBar'].forEach(s => {
+        $(s).style.width = '0%'; $(s).style.marginLeft = '50%';
+    });
+    ['#contrastBar', '#satBar'].forEach(s => $(s).style.width = '0%');
+    
+    $('#palette').innerHTML = '<div class="bg-[var(--bg-2)]" style="grid-column: span 12;"></div>';
+    
+    const hc = $('#histogramCanvas'); hc.getContext('2d').clearRect(0, 0, hc.width, hc.height);
+    const cc = $('#curveCanvas'); cc.getContext('2d').clearRect(0, 0, cc.width, cc.height);
+    
+    $('#btnDownload').disabled = true;
+    $('#lutInfo').textContent = '上传图片后生成 LUT';
+    
+    $('#btnTargetSelect').disabled = true;
+    $('#targetHint').textContent = '请先上传参考图';
+    $('#targetIntensitySlider').disabled = true;
+    
+    fileInput.value = '';
+    showToast('已重置');
+}
+
+// ===== 图像处理 =====
+function processImage() {
+    const img = state.originalImage;
+    const maxDim = 800;
+    let w = img.width, h = img.height;
+    if (w > maxDim || h > maxDim) {
+        const scale = maxDim / Math.max(w, h);
+        w = Math.max(1, Math.floor(w * scale));
+        h = Math.max(1, Math.floor(h * scale));
+    }
+    
+    const canvas = $('#canvasOriginal');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, w, h);
+    
+    state.imageData = ctx.getImageData(0, 0, w, h);
+    
+    $('#imageInfo').textContent = `${img.width}×${img.height}`;
+    $('#analysisStatus').textContent = '分析中...';
+    
+    setTimeout(() => {
+        state.features = analyzeFeatures(state.imageData);
+        updateMetrics();
+        drawHistogram();
+        drawToneCurve();
+        drawPalette();
+        
+        generateLUT();
+        applyLUTToPreview();
+        
+        $('#uploadPrompt').classList.add('hidden');
+        $('#imageContainer').classList.remove('hidden');
+        $('#btnUpload').classList.remove('hidden');
+        $('#analysisStatus').textContent = '分析完成';
+        
+        $('#btnDownload').disabled = false;
+        $('#lutInfo').textContent = `${state.lutSize}³ · ${state.lut.length} 节点`;
+        
+        $('#btnTargetSelect').disabled = false;
+        $('#targetHint').textContent = '现在可以上传目标图片';
+        $('#targetIntensitySlider').disabled = false;
+        
+        if (targetState.imageData) applyLUTToTarget();
+        
+        showToast('分析完成，LUT 已生成');
+    }, 100);
+}
+
+// ===== 特征提取 =====
+function analyzeFeatures(imageData) {
+    const data = imageData.data;
+    const w = imageData.width, h = imageData.height;
+    const total = w * h;
+    const step = Math.max(1, Math.floor(total / 20000));
+    
+    let sumR = 0, sumG = 0, sumB = 0, sumLuma = 0, sumLumaSq = 0, sumSat = 0, count = 0;
+    const histR = new Array(256).fill(0), histG = new Array(256).fill(0), histB = new Array(256).fill(0);
+    const segs = Array(5).fill(0).map(() => ({r:0, g:0, b:0, luma:0, count:0}));
+    const samples = [];
+    
+    for (let i = 0; i < data.length; i += 4 * step) {
+        const r = data[i] / 255, g = data[i+1] / 255, b = data[i+2] / 255;
+        const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        const sat = max === 0 ? 0 : (max - min) / max;
+        
+        sumR += r; sumG += g; sumB += b; sumLuma += luma; sumLumaSq += luma * luma; sumSat += sat;
+        count++;
+        
+        histR[Math.min(255, Math.floor(r * 255))]++;
+        histG[Math.min(255, Math.floor(g * 255))]++;
+        histB[Math.min(255, Math.floor(b * 255))]++;
+        
+        const segIdx = Math.min(4, Math.floor(luma * 5));
+        segs[segIdx].r += r; segs[segIdx].g += g; segs[segIdx].b += b; segs[segIdx].luma += luma; segs[segIdx].count++;
+        
+        if (samples.length < 3000) samples.push([r, g, b]);
+    }
+    
+    const avgR = sumR / count, avgG = sumG / count, avgB = sumB / count;
+    const avgLuma = sumLuma / count;
+    const varLuma = sumLumaSq / count - avgLuma * avgLuma;
+    const stdLuma = Math.sqrt(Math.max(0, varLuma));
+    const avgSat = sumSat / count;
+    
+    const segAvg = segs.map(s => ({
+        r: s.count ? s.r / s.count : 0,
+        g: s.count ? s.g / s.count : 0,
+        b: s.count ? s.b / s.count : 0,
+        luma: s.count ? s.luma / s.count : 0,
+        count: s.count
+    }));
+    
+    const temperature = avgR - avgB;
+    const tint = avgG - (avgR + avgB) / 2;
+    const contrast = stdLuma;
+    
+    const colorBuckets = {};
+    for (const [r, g, b] of samples) {
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        const sat = max === 0 ? 0 : (max - min) / max;
+        if (sat < 0.15) continue;
+        const qr = Math.floor(r * 6) / 6, qg = Math.floor(g * 6) / 6, qb = Math.floor(b * 6) / 6;
+        const key = `${qr.toFixed(2)}_${qg.toFixed(2)}_${qb.toFixed(2)}`;
+        if (!colorBuckets[key]) colorBuckets[key] = { r: 0, g: 0, b: 0, count: 0 };
+        colorBuckets[key].r += r; colorBuckets[key].g += g; colorBuckets[key].b += b; colorBuckets[key].count++;
+    }
+    
+    const topColors = Object.values(colorBuckets)
+        .map(b => ({ r: b.r/b.count, g: b.g/b.count, b: b.b/b.count, count: b.count }))
+        .sort((a, b) => b.count - a.count).slice(0, 12);
+    
+    return { avgR, avgG, avgB, avgLuma, avgSat, temperature, tint, contrast, segments: segAvg, histograms: { r: histR, g: histG, b: histB }, topColors };
+}
+
+// ===== LUT 变换核心（含肤色保护）=====
+function getTargetLuma(luma, F) {
+    if (luma <= 0) return Math.max(0, F.segments[0].luma * 0.3);
+    if (luma >= 1) return Math.min(1, F.segments[4].luma + (1 - F.segments[4].luma) * 0.5);
+    
+    const xs = [0, 0.1, 0.3, 0.5, 0.7, 0.9, 1];
+    const ys = [
+        F.segments[0].luma * 0.3, F.segments[0].luma, F.segments[1].luma,
+        F.segments[2].luma, F.segments[3].luma, F.segments[4].luma,
+        Math.min(1, F.segments[4].luma + (1 - F.segments[4].luma) * 0.5)
+    ];
+    
+    for (let i = 0; i < xs.length - 1; i++) {
+        if (luma >= xs[i] && luma <= xs[i+1]) {
+            const t = (luma - xs[i]) / (xs[i+1] - xs[i]);
+            return ys[i] + (ys[i+1] - ys[i]) * t;
+        }
+    }
+    return luma;
+}
+
+function applyLUTTransform(input, F, intensity, skinProtect) {
+    let [r, g, b] = input;
+    const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    
+    const skinW = skinProtect > 0 ? getSkinWeight(r, g, b) * skinProtect : 0;
+    const colorMask = 1 - skinW;
+    const satMask = 1 - skinW * 0.7;
+    
+    // 1. 影调曲线
+    const targetLuma = getTargetLuma(luma, F);
+    const lumaDelta = (targetLuma - luma) * intensity;
+    r += lumaDelta; g += lumaDelta; b += lumaDelta;
+    
+    // 2. 色温色调
+    const tempWeight = Math.sin(clamp01(luma) * Math.PI);
+    const tempAmt = F.temperature * tempWeight * intensity * 0.6 * colorMask;
+    r += tempAmt; b -= tempAmt;
+    const tintAmt = F.tint * tempWeight * intensity * 0.8 * colorMask;
+    g += tintAmt;
+    
+    // 3. 对比度
+    const newLuma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const contrastFactor = 1 + (F.contrast - 0.25) * 1.2 * intensity;
+    const conLuma = (newLuma - 0.5) * contrastFactor + 0.5;
+    const conDelta = conLuma - newLuma;
+    r += conDelta; g += conDelta; b += conDelta;
+    
+    // 4. 饱和度
+    const gray = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const satFactor = 1 + (F.avgSat - 0.3) * 1.0 * intensity * satMask;
+    r = gray + (r - gray) * satFactor;
+    g = gray + (g - gray) * satFactor;
+    b = gray + (b - gray) * satFactor;
+    
+    return [clamp01(r), clamp01(g), clamp01(b)];
+}
+
+function generateLUT() {
+    const size = state.lutSize;
+    const F = state.features;
+    if (!F) return;
+    
+    const skinProtect = getEffectiveSkinProtect();
+    const lut = new Array(size * size * size);
+    
+    for (let bIdx = 0; bIdx < size; bIdx++) {
+        for (let gIdx = 0; gIdx < size; gIdx++) {
+            for (let rIdx = 0; rIdx < size; rIdx++) {
+                const r = rIdx / (size - 1), g = gIdx / (size - 1), b = bIdx / (size - 1);
+                const idx = bIdx * size * size + gIdx * size + rIdx;
+                lut[idx] = applyLUTTransform([r, g, b], F, state.intensity, skinProtect);
+            }
+        }
+    }
+    state.lut = lut;
+    $('#lutInfo').textContent = `${size}³ · ${lut.length} 节点`;
+}
+
+function applyLUTToPreview() {
+    const src = state.imageData;
+    if (!src) return;
+    const w = src.width, h = src.height;
+    
+    const canvas = $('#canvasProcessed');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    
+    const out = ctx.createImageData(w, h);
+    const srcData = src.data, dstData = out.data;
+    const F = state.features;
+    const skinProtect = getEffectiveSkinProtect();
+    
+    for (let i = 0; i < srcData.length; i += 4) {
+        const r = srcData[i] / 255, g = srcData[i+1] / 255, b = srcData[i+2] / 255;
+        const [nr, ng, nb] = applyLUTTransform([r, g, b], F, state.intensity, skinProtect);
+        dstData[i] = clamp255(nr * 255); dstData[i+1] = clamp255(ng * 255); dstData[i+2] = clamp255(nb * 255); dstData[i+3] = srcData[i+3];
+    }
+    ctx.putImageData(out, 0, 0);
+}
+
+// ===== UI 更新 =====
+function updateMetrics() {
+    const F = state.features;
+    
+    const tempVal = F.temperature;
+    $('#metricTemp').textContent = (tempVal > 0 ? '+' : '') + (tempVal * 100).toFixed(0);
+    const tempPct = Math.min(50, Math.abs(tempVal) / 0.3 * 50);
+    if (tempVal >= 0) { $('#tempBar').style.marginLeft = '50%'; $('#tempBar').style.width = tempPct + '%'; }
+    else { $('#tempBar').style.marginLeft = (50 - tempPct) + '%'; $('#tempBar').style.width = tempPct + '%'; }
+    $('#tempLabel').textContent = tempVal > 0.05 ? '偏暖' : tempVal < -0.05 ? '偏冷' : '中性';
+    
+    const tintVal = F.tint;
+    $('#metricTint').textContent = (tintVal > 0 ? '+' : '') + (tintVal * 100).toFixed(0);
+    const tintPct = Math.min(50, Math.abs(tintVal) / 0.2 * 50);
+    if (tintVal >= 0) { $('#tintBar').style.marginLeft = '50%'; $('#tintBar').style.width = tintPct + '%'; }
+    else { $('#tintBar').style.marginLeft = (50 - tintPct) + '%'; $('#tintBar').style.width = tintPct + '%'; }
+    $('#tintLabel').textContent = tintVal > 0.03 ? '偏绿' : tintVal < -0.03 ? '偏品' : '中性';
+    
+    $('#metricContrast').textContent = (F.contrast * 100).toFixed(0);
+    $('#contrastBar').style.width = Math.min(100, F.contrast / 0.4 * 100) + '%';
+    $('#contrastLabel').textContent = F.contrast > 0.28 ? '高对比' : F.contrast < 0.15 ? '低对比' : '正常';
+    
+    $('#metricSat').textContent = (F.avgSat * 100).toFixed(0);
+    $('#satBar').style.width = Math.min(100, F.avgSat / 0.6 * 100) + '%';
+    $('#satLabel').textContent = F.avgSat > 0.4 ? '高饱和' : F.avgSat < 0.2 ? '低饱和' : '正常';
+}
+
+function drawPalette() {
+    const palette = $('#palette');
+    palette.innerHTML = '';
+    let colors = state.features.topColors.slice(0, 12);
+    while (colors.length < 12) colors.push({ r: 0.15, g: 0.15, b: 0.15, count: 0 });
+    colors.forEach(c => {
+        const div = document.createElement('div');
+        div.style.background = `rgb(${Math.round(c.r*255)}, ${Math.round(c.g*255)}, ${Math.round(c.b*255)})`;
+        div.title = `RGB(${Math.round(c.r*255)}, ${Math.round(c.g*255)}, ${Math.round(c.b*255)})`;
+        palette.appendChild(div);
+    });
+}
+
+function drawHistogram() {
+    const canvas = $('#histogramCanvas');
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    const w = rect.width, h = rect.height;
+    ctx.clearRect(0, 0, w, h);
+    
+    const F = state.features;
+    const maxR = Math.max(1, ...F.histograms.r);
+    const maxG = Math.max(1, ...F.histograms.g);
+    const maxB = Math.max(1, ...F.histograms.b);
+    
+    const drawChannel = (hist, color, max) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        for (let i = 0; i < 256; i++) {
+            const x = (i / 255) * w;
+            const y = h - (hist[i] / max) * h * 0.92;
+            ctx.lineTo(x, y);
+        }
+        ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+    };
+    
+    ctx.globalCompositeOperation = 'lighter';
+    drawChannel(F.histograms.r, 'rgba(201, 106, 106, 0.55)', maxR);
+    drawChannel(F.histograms.g, 'rgba(125, 201, 125, 0.55)', maxG);
+    drawChannel(F.histograms.b, 'rgba(122, 158, 201, 0.55)', maxB);
+    ctx.globalCompositeOperation = 'source-over';
+}
+
+function drawToneCurve() {
+    const cv = $('#curveCanvas');
+    const dpr = window.devicePixelRatio || 1;
+    const rect = cv.getBoundingClientRect();
+    cv.width = rect.width * dpr; cv.height = rect.height * dpr;
+    const ctx = cv.getContext('2d');
+    ctx.scale(dpr, dpr);
+    const w = rect.width, h = rect.height, pad = 8;
+    ctx.clearRect(0, 0, w, h);
+    
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+        const x = pad + (w - pad*2) * i / 4, y = pad + (h - pad*2) * i / 4;
+        ctx.beginPath();
+        ctx.moveTo(x, pad); ctx.lineTo(x, h - pad);
+        ctx.moveTo(pad, y); ctx.lineTo(w - pad, y);
+        ctx.stroke();
+    }
+    
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(pad, h - pad); ctx.lineTo(w - pad, pad);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    
+    const F = state.features;
+    const xs = [0, 0.1, 0.3, 0.5, 0.7, 0.9, 1];
+    const ys = [
+        F.segments[0].luma * 0.3, F.segments[0].luma, F.segments[1].luma,
+        F.segments[2].luma, F.segments[3].luma, F.segments[4].luma,
+        Math.min(1, F.segments[4].luma + (1 - F.segments[4].luma) * 0.5)
+    ];
+    
+    const grad = ctx.createLinearGradient(0, pad, 0, h - pad);
+    grad.addColorStop(0, 'rgba(125, 196, 184, 0.18)');
+    grad.addColorStop(1, 'rgba(125, 196, 184, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(pad, h - pad);
+    for (let i = 0; i < xs.length; i++) {
+        ctx.lineTo(pad + xs[i] * (w - pad*2), (h - pad) - ys[i] * (h - pad*2));
+    }
+    ctx.lineTo(w - pad, h - pad); ctx.closePath(); ctx.fill();
+    
+    ctx.strokeStyle = '#7dc4b8';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let i = 0; i < xs.length; i++) {
+        const x = pad + xs[i] * (w - pad*2), y = (h - pad) - ys[i] * (h - pad*2);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    
+    ctx.fillStyle = '#e8e8ea';
+    ctx.strokeStyle = '#0d0d0e';
+    ctx.lineWidth = 1.5;
+    for (let i = 1; i < xs.length - 1; i++) {
+        const x = pad + xs[i] * (w - pad*2), y = (h - pad) - ys[i] * (h - pad*2);
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+    }
+}
+
+// ===== 参考图对比滑块 =====
+const compareHandle = $('#compareHandle');
+let isDragging = false;
+
+function updateCompare(pos) {
+    pos = Math.max(0, Math.min(1, pos));
+    state.comparePos = pos;
+    compareHandle.style.left = (pos * 100) + '%';
+    $('#canvasOriginal').style.clipPath = `inset(0 ${(1 - pos) * 100}% 0 0)`;
+}
+
+compareHandle.addEventListener('mousedown', (e) => { isDragging = true; e.preventDefault(); });
+document.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    const rect = $('#imageContainer').getBoundingClientRect();
+    updateCompare((e.clientX - rect.left) / rect.width);
+});
+document.addEventListener('mouseup', () => { isDragging = false; });
+compareHandle.addEventListener('touchstart', (e) => { isDragging = true; e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', (e) => {
+    if (!isDragging) return;
+    const rect = $('#imageContainer').getBoundingClientRect();
+    updateCompare((e.touches[0].clientX - rect.left) / rect.width);
+    e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', () => { isDragging = false; });
+
+// ===== LUT 强度（参考图）=====
+let rafId;
+ $('#intensitySlider').addEventListener('input', (e) => {
+    state.intensity = e.target.value / 100;
+    $('#intensityValue').textContent = e.target.value + '%';
+    cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(() => {
+        if (state.features) {
+            generateLUT();
+            applyLUTToPreview();
+            if (targetState.imageData) applyLUTToTarget();
+        }
+    });
+});
+
+// ===== 肤色保护（上下联动）=====
+function setSkinEnabled(enabled) {
+    state.skinEnabled = enabled;
+    // 同步上下两处开关的 UI
+    $('#skinToggle').classList.toggle('active', enabled);
+    $('#skinToggleTarget').classList.toggle('active', enabled);
+    $('#skinSlider').disabled = !enabled;
+    $('#skinSliderTarget').disabled = !enabled;
+    
+    if (state.features) {
+        generateLUT();
+        applyLUTToPreview();
+        if (targetState.imageData) applyLUTToTarget();
+        updateAppliedSkinInfo();
+    }
+}
+
+function setSkinProtect(val) {
+    state.skinProtect = val / 100;
+    // 同步上下两处滑块的 UI
+    $('#skinValue').textContent = val + '%';
+    $('#skinValueTarget').textContent = val + '%';
+    $('#skinSlider').value = val;
+    $('#skinSliderTarget').value = val;
+    
+    if (state.features) {
+        generateLUT();
+        applyLUTToPreview();
+        if (targetState.imageData) applyLUTToTarget();
+        updateAppliedSkinInfo();
+    }
+}
+
+// 绑定上下两处开关
+ $('#skinToggle').addEventListener('click', () => setSkinEnabled(!state.skinEnabled));
+ $('#skinToggleTarget').addEventListener('click', () => setSkinEnabled(!state.skinEnabled));
+
+// 绑定上下两处滑块
+let skinRafId;
+function onSkinSliderInput(e) {
+    const val = parseInt(e.target.value);
+    $('#skinValue').textContent = val + '%';
+    $('#skinValueTarget').textContent = val + '%';
+    // 立即同步另一处滑块的位置，保证视觉联动
+    $('#skinSlider').value = val;
+    $('#skinSliderTarget').value = val;
+    
+    cancelAnimationFrame(skinRafId);
+    skinRafId = requestAnimationFrame(() => setSkinProtect(val));
+}
+ $('#skinSlider').addEventListener('input', onSkinSliderInput);
+ $('#skinSliderTarget').addEventListener('input', onSkinSliderInput);
+
+// 键盘支持
+function onSkinKeydown(e) {
+    if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        setSkinEnabled(!state.skinEnabled);
+    }
+}
+ $('#skinToggle').addEventListener('keydown', onSkinKeydown);
+ $('#skinToggleTarget').addEventListener('keydown', onSkinKeydown);
+
+function updateAppliedSkinInfo() {
+    const val = state.skinEnabled ? Math.round(state.skinProtect * 100) + '%' : 'OFF';
+    if ($('#appliedSkinInfo')) {
+        $('#appliedSkinInfo').textContent = val;
+    }
+}
+
+// ===== LUT 精度 =====
+ $$('.size-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        $$('.size-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.lutSize = parseInt(btn.dataset.size);
+        $('#sizeLabel').textContent = state.lutSize + '³';
+        if (state.features) {
+            generateLUT();
+            $('#appliedLutInfo').textContent = `${state.lutSize}³`;
+            showToast(`LUT 精度: ${state.lutSize}³`);
+        }
+    });
+});
+
+// ===== 下载 LUT =====
+ $('#btnDownload').addEventListener('click', () => {
+    if (!state.lut) { showToast('请先上传图片'); return; }
+    const size = state.lutSize, lut = state.lut;
+    const lines = [];
+    lines.push(`TITLE "LUT Forge Export ${new Date().toISOString().slice(0, 10)}"`);
+    lines.push(`LUT_3D_SIZE ${size}`);
+    lines.push(`LUT_3D_INPUT_RANGE 0.0 1.0`);
+    lines.push('');
+    for (let i = 0; i < lut.length; i++) {
+        const [r, g, b] = lut[i];
+        lines.push(`${r.toFixed(6)} ${g.toFixed(6)} ${b.toFixed(6)}`);
+    }
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `lut_forge_${Date.now()}.cube`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`已下载 ${size}³ LUT 文件`);
+});
+
+// ===== 目标图片上传 =====
+const targetDropZone = $('#targetDropZone');
+const targetFileInput = $('#targetFileInput');
+
+ $('#btnTargetSelect').addEventListener('click', () => {
+    if (!state.features) { showToast('请先上传参考图'); return; }
+    targetFileInput.click();
+});
+ $('#btnTargetUpload').addEventListener('click', () => targetFileInput.click());
+ $('#btnTargetReset').addEventListener('click', resetTarget);
+
+targetFileInput.addEventListener('change', (e) => {
+    if (e.target.files[0]) handleTargetFile(e.target.files[0]);
+});
+
+['dragenter', 'dragover'].forEach(evt => {
+    targetDropZone.addEventListener(evt, (e) => {
+        e.preventDefault(); e.stopPropagation();
+        if (!state.features) return;
+        targetDropZone.classList.add('dragover');
+    });
+});
+['dragleave', 'drop'].forEach(evt => {
+    targetDropZone.addEventListener(evt, (e) => {
+        e.preventDefault(); e.stopPropagation();
+        targetDropZone.classList.remove('dragover');
+    });
+});
+targetDropZone.addEventListener('drop', (e) => {
+    if (!state.features) { showToast('请先上传参考图'); return; }
+    const file = e.dataTransfer.files[0];
+    if (file) handleTargetFile(file);
+});
+
+function handleTargetFile(file) {
+    if (!state.features) { showToast('请先上传参考图'); return; }
+    if (!file.type.startsWith('image/')) { showToast('请上传图片文件'); return; }
+    if (file.size > 20 * 1024 * 1024) { showToast('图片不能超过 20MB'); return; }
+    
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => { targetState.originalImage = img; processTargetImage(); };
+        img.onerror = () => showToast('图片加载失败');
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+function processTargetImage() {
+    const img = targetState.originalImage;
+    const maxDim = 1600;
+    let w = img.width, h = img.height;
+    if (w > maxDim || h > maxDim) {
+        const scale = maxDim / Math.max(w, h);
+        w = Math.max(1, Math.floor(w * scale));
+        h = Math.max(1, Math.floor(h * scale));
+    }
+    
+    const canvas = $('#targetOriginal');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, w, h);
+    targetState.imageData = ctx.getImageData(0, 0, w, h);
+    
+    $('#targetLoading').classList.remove('hidden');
+    $('#loadingText').textContent = '正在应用调色...';
+    
+    setTimeout(() => {
+        applyLUTToTarget();
+        
+        $('#targetInfo').textContent = `${img.width}×${img.height}`;
+        $('#targetDimInfo').textContent = `${img.width}×${img.height}`;
+        $('#refInfo').textContent = state.originalImage ? `${state.originalImage.width}×${state.originalImage.height}` : '—';
+        $('#appliedLutInfo').textContent = `${state.lutSize}³`;
+        updateAppliedSkinInfo();
+        $('#pixelCount').textContent = `${(w * h / 1000).toFixed(0)}K`;
+        
+        $('#targetPrompt').classList.remove('hidden');
+        $('#targetContainer').classList.remove('hidden');
+        $('#btnTargetUpload').classList.remove('hidden');
+        $('#btnTargetReset').classList.remove('hidden');
+        $('#btnDownloadTarget').disabled = false;
+        $('#targetLoading').classList.add('hidden');
+        
+        showToast('调色已应用');
+    }, 50);
+}
+
+function applyLUTToTarget() {
+    if (!targetState.imageData || !state.features) return;
+    const src = targetState.imageData;
+    const w = src.width, h = src.height;
+    
+    const canvas = $('#targetProcessed');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    
+    const out = ctx.createImageData(w, h);
+    const srcData = src.data, dstData = out.data;
+    const F = state.features;
+    const skinProtect = getEffectiveSkinProtect();
+    const intensity = targetState.intensity;
+    
+    for (let i = 0; i < srcData.length; i += 4) {
+        const r = srcData[i] / 255, g = srcData[i+1] / 255, b = srcData[i+2] / 255;
+        const [nr, ng, nb] = applyLUTTransform([r, g, b], F, intensity, skinProtect);
+        dstData[i] = clamp255(nr * 255); dstData[i+1] = clamp255(ng * 255); dstData[i+2] = clamp255(nb * 255); dstData[i+3] = srcData[i+3];
+    }
+    ctx.putImageData(out, 0, 0);
+}
+
+function resetTarget() {
+    targetState.originalImage = null;
+    targetState.imageData = null;
+    targetState.intensity = 1.0;
+    
+    $('#targetPrompt').classList.remove('hidden');
+    $('#targetContainer').classList.add('hidden');
+    $('#btnTargetUpload').classList.add('hidden');
+    $('#btnTargetReset').classList.add('hidden');
+    $('#btnDownloadTarget').disabled = true;
+    $('#targetInfo').textContent = '未加载';
+    $('#targetDimInfo').textContent = '—';
+    $('#refInfo').textContent = state.originalImage ? `${state.originalImage.width}×${state.originalImage.height}` : '—';
+    $('#appliedLutInfo').textContent = '—';
+    $('#appliedSkinInfo').textContent = '—';
+    $('#pixelCount').textContent = '—';
+    
+    $('#targetIntensitySlider').value = 100;
+    $('#targetIntensityValue').textContent = '100%';
+    
+    targetFileInput.value = '';
+    showToast('目标图已重置');
+}
+
+// ===== 目标图对比滑块 =====
+const targetCompareHandle = $('#targetCompareHandle');
+let isDraggingTarget = false;
+
+function updateTargetCompare(pos) {
+    pos = Math.max(0, Math.min(1, pos));
+    targetState.comparePos = pos;
+    targetCompareHandle.style.left = (pos * 100) + '%';
+    $('#targetOriginal').style.clipPath = `inset(0 ${(1 - pos) * 100}% 0 0)`;
+}
+
+targetCompareHandle.addEventListener('mousedown', (e) => { isDraggingTarget = true; e.preventDefault(); });
+document.addEventListener('mousemove', (e) => {
+    if (!isDraggingTarget) return;
+    const rect = $('#targetContainer').getBoundingClientRect();
+    updateTargetCompare((e.clientX - rect.left) / rect.width);
+});
+document.addEventListener('mouseup', () => { isDraggingTarget = false; });
+targetCompareHandle.addEventListener('touchstart', (e) => { isDraggingTarget = true; e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', (e) => {
+    if (!isDraggingTarget) return;
+    const rect = $('#targetContainer').getBoundingClientRect();
+    updateTargetCompare((e.touches[0].clientX - rect.left) / rect.width);
+    e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', () => { isDraggingTarget = false; });
+
+// ===== 目标图应用强度（独立控制）=====
+let targetRafId;
+ $('#targetIntensitySlider').addEventListener('input', (e) => {
+    targetState.intensity = e.target.value / 100;
+    $('#targetIntensityValue').textContent = e.target.value + '%';
+    cancelAnimationFrame(targetRafId);
+    targetRafId = requestAnimationFrame(() => {
+        if (targetState.imageData && state.features) {
+            applyLUTToTarget();
+        }
+    });
+});
+
+// ===== 下载调色后的图片（原始分辨率）=====
+ $('#btnDownloadTarget').addEventListener('click', () => {
+    const img = targetState.originalImage;
+    if (!img) { showToast('请先上传目标图片'); return; }
+    
+    $('#targetLoading').classList.remove('hidden');
+    $('#loadingText').textContent = '正在处理原始分辨率...';
+    
+    setTimeout(() => {
+        try {
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width; canvas.height = img.height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            const imageData = ctx.getImageData(0, 0, img.width, img.height);
+            
+            const out = ctx.createImageData(img.width, img.height);
+            const srcData = imageData.data, dstData = out.data;
+            const F = state.features;
+            const skinProtect = getEffectiveSkinProtect();
+            const intensity = targetState.intensity;
+            
+            for (let i = 0; i < srcData.length; i += 4) {
+                const r = srcData[i] / 255, g = srcData[i+1] / 255, b = srcData[i+2] / 255;
+                const [nr, ng, nb] = applyLUTTransform([r, g, b], F, intensity, skinProtect);
+                dstData[i] = clamp255(nr * 255); dstData[i+1] = clamp255(ng * 255); dstData[i+2] = clamp255(nb * 255); dstData[i+3] = srcData[i+3];
+            }
+            ctx.putImageData(out, 0, 0);
+            
+            canvas.toBlob((blob) => {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = `colorgraded_${Date.now()}.png`;
+                document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                $('#targetLoading').classList.add('hidden');
+                showToast('调色图片已下载');
+            }, 'image/png');
+        } catch (err) {
+            $('#targetLoading').classList.add('hidden');
+            showToast('处理失败，请尝试较小的图片');
+        }
+    }, 50);
+});
+
+window.addEventListener('resize', () => {
+    if (state.features) { drawHistogram(); drawToneCurve(); }
+});
+
+updateCompare(0.5);
+updateTargetCompare(0.5);
+</script>
+</body>
+</html>
